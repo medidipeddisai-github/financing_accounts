@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FinanceOS – Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0c0f1a;
+    --surface: #141826;
+    --surface2: #1c2235;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7ee8a2;
+    --accent2: #4fc3f7;
+    --danger: #f87171;
+    --warning: #fbbf24;
+    --text: #e8edf5;
+    --muted: #7b8599;
+    --card-radius: 18px;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --font-body: 'Lora', serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE GRAIN */
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events:none; z-index:0;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    position:fixed; left:0; top:0; bottom:0; width:230px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display:flex; flex-direction:column;
+    padding: 28px 0;
+    z-index:100;
+  }
+  .logo {
+    font-family: var(--font-head);
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    padding: 0 24px 28px;
+    border-bottom: 1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .logo-dot {
+    width:10px; height:10px;
+    background: var(--accent);
+    border-radius:50%;
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .nav {
+    display:flex; flex-direction:column;
+    gap:4px; padding:20px 12px; flex:1;
+  }
+  .nav-item {
+    display:flex; align-items:center; gap:12px;
+    padding:11px 14px; border-radius:10px;
+    cursor:pointer; transition: all 0.2s;
+    font-family: var(--font-head);
+    font-size:0.85rem; font-weight:600;
+    letter-spacing:0.01em;
+    color: var(--muted);
+    border:none; background:none; width:100%; text-align:left;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active {
+    background: linear-gradient(135deg, rgba(126,232,162,0.15), rgba(79,195,247,0.1));
+    color: var(--accent);
+    border: 1px solid rgba(126,232,162,0.2);
+  }
+  .nav-icon { font-size:1.1rem; width:22px; text-align:center; }
+  .sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--font-mono); font-size:0.72rem;
+    color: var(--muted);
+  }
+  .online-dot {
+    display:inline-block; width:7px; height:7px;
+    background:var(--accent); border-radius:50%;
+    box-shadow:0 0 6px var(--accent); margin-right:6px;
+  }
+
+  /* MAIN CONTENT */
+  .main {
+    margin-left:230px;
+    padding: 36px 36px 60px;
+    position:relative; z-index:1;
+    min-height:100vh;
+  }
+
+  /* HEADER BAR */
+  .topbar {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:36px;
+  }
+  .page-title {
+    font-family: var(--font-head);
+    font-size:1.7rem; font-weight:800;
+    letter-spacing:-0.03em;
+  }
+  .page-title span { color: var(--accent); }
+  .topbar-right {
+    display:flex; align-items:center; gap:14px;
+  }
+  .badge {
+    background: rgba(126,232,162,0.12);
+    color: var(--accent);
+    font-family: var(--font-mono); font-size:0.72rem;
+    padding:5px 12px; border-radius:20px;
+    border:1px solid rgba(126,232,162,0.25);
+  }
+  .avatar {
+    width:38px; height:38px; border-radius:50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-head); font-weight:800; font-size:0.9rem;
+    color: var(--bg); cursor:pointer;
+  }
+
+  /* PAGE SECTIONS */
+  .page { display:none; animation: fadeIn 0.3s ease; }
+  .page.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* STAT CARDS */
+  .stats-grid {
+    display:grid; grid-template-columns: repeat(4, 1fr);
+    gap:18px; margin-bottom:28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 24px;
+    position:relative; overflow:hidden;
+    transition: transform 0.2s, border-color 0.2s;
+    cursor:default;
+  }
+  .stat-card:hover { transform:translateY(-3px); border-color: rgba(126,232,162,0.2); }
+  .stat-card::after {
+    content:''; position:absolute;
+    top:-40px; right:-40px;
+    width:120px; height:120px;
+    border-radius:50%;
+    opacity:0.08;
+  }
+  .stat-card.green::after { background:var(--accent); }
+  .stat-card.blue::after { background:var(--accent2); }
+  .stat-card.red::after { background:var(--danger); }
+  .stat-card.yellow::after { background:var(--warning); }
+  .stat-label {
+    font-family: var(--font-mono); font-size:0.72rem;
+    color: var(--muted); text-transform:uppercase; letter-spacing:0.08em;
+    margin-bottom:10px;
+  }
+  .stat-value {
+    font-family: var(--font-head); font-size:1.9rem; font-weight:800;
+    letter-spacing:-0.04em; line-height:1;
+    margin-bottom:10px;
+  }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.blue { color: var(--accent2); }
+  .stat-value.red { color: var(--danger); }
+  .stat-value.yellow { color: var(--warning); }
+  .stat-change {
+    font-family: var(--font-mono); font-size:0.75rem;
+    display:inline-flex; align-items:center; gap:4px;
+    padding:3px 8px; border-radius:6px;
+  }
+  .stat-change.up { background:rgba(126,232,162,0.1); color:var(--accent); }
+  .stat-change.down { background:rgba(248,113,113,0.1); color:var(--danger); }
+
+  /* GRID LAYOUTS */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+  .three-col { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-bottom:18px; }
+  .main-side { display:grid; grid-template-columns:1.6fr 1fr; gap:18px; margin-bottom:18px; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding:24px;
+  }
+  .card-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:20px;
+  }
+  .card-title {
+    font-family: var(--font-head); font-size:0.95rem; font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  .card-action {
+    font-family: var(--font-mono); font-size:0.72rem;
+    color: var(--accent); cursor:pointer; border:none; background:none;
+    padding:4px 10px; border-radius:6px;
+    border:1px solid rgba(126,232,162,0.2);
+    transition:all 0.2s;
+  }
+  .card-action:hover { background:rgba(126,232,162,0.1); }
+
+  /* CHART CONTAINER */
+  .chart-wrap { position:relative; height:220px; }
+  .chart-wrap-sm { position:relative; height:180px; }
+
+  /* TRANSACTION LIST */
+  .tx-list { display:flex; flex-direction:column; gap:2px; }
+  .tx-item {
+    display:flex; align-items:center; gap:14px;
+    padding:12px 14px; border-radius:10px;
+    transition: background 0.15s; cursor:default;
+  }
+  .tx-item:hover { background: var(--surface2); }
+  .tx-icon {
+    width:38px; height:38px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.1rem; flex-shrink:0;
+  }
+  .tx-info { flex:1; }
+  .tx-name { font-family:var(--font-head); font-size:0.85rem; font-weight:600; }
+  .tx-date { font-family:var(--font-mono); font-size:0.7rem; color:var(--muted); margin-top:2px; }
+  .tx-amount { font-family:var(--font-head); font-weight:700; font-size:0.95rem; }
+  .tx-amount.inc { color:var(--accent); }
+  .tx-amount.exp { color:var(--danger); }
+
+  /* ACCOUNT CARDS */
+  .account-card {
+    background: var(--surface);
+    border:1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding:26px; position:relative; overflow:hidden;
+    transition:transform 0.2s, border-color 0.2s;
+    cursor:default;
+  }
+  .account-card:hover { transform:translateY(-4px); }
+  .account-card.bank { border-top:3px solid var(--accent); }
+  .account-card.cash { border-top:3px solid var(--warning); }
+  .account-card.credit { border-top:3px solid var(--danger); }
+  .account-type {
+    font-family:var(--font-mono); font-size:0.72rem;
+    color:var(--muted); text-transform:uppercase; letter-spacing:0.1em;
+    margin-bottom:6px;
+  }
+  .account-name {
+    font-family:var(--font-head); font-size:1rem; font-weight:700;
+    margin-bottom:20px;
+  }
+  .account-balance {
+    font-family:var(--font-head); font-size:2rem; font-weight:800;
+    letter-spacing:-0.04em; margin-bottom:6px;
+  }
+  .account-balance.bank { color:var(--accent); }
+  .account-balance.cash { color:var(--warning); }
+  .account-balance.credit { color:var(--danger); }
+  .account-activity {
+    font-family:var(--font-mono); font-size:0.72rem; color:var(--muted);
+  }
+  .account-bg-icon {
+    position:absolute; right:20px; top:20px;
+    font-size:2.5rem; opacity:0.12;
+  }
+
+  /* FORM */
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .form-group { display:flex; flex-direction:column; gap:7px; }
+  .form-group.full { grid-column:1/-1; }
+  label {
+    font-family:var(--font-mono); font-size:0.72rem;
+    color:var(--muted); text-transform:uppercase; letter-spacing:0.07em;
+  }
+  input, select, textarea {
+    background: var(--surface2);
+    border:1px solid var(--border);
+    border-radius:10px; padding:11px 14px;
+    color: var(--text); font-family:var(--font-body); font-size:0.9rem;
+    outline:none; transition:border 0.2s;
+    width:100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: rgba(126,232,162,0.4);
+    box-shadow:0 0 0 3px rgba(126,232,162,0.08);
+  }
+  select option { background: var(--surface2); }
+  textarea { resize:none; height:80px; }
+
+  .tx-type-tabs {
+    display:flex; gap:8px; margin-bottom:24px;
+  }
+  .tx-tab {
+    flex:1; padding:10px; border-radius:10px;
+    border:1px solid var(--border);
+    font-family:var(--font-head); font-size:0.85rem; font-weight:700;
+    cursor:pointer; background:none; color:var(--muted);
+    transition:all 0.2s; text-align:center;
+  }
+  .tx-tab.income.active { background:rgba(126,232,162,0.15); color:var(--accent); border-color:rgba(126,232,162,0.3); }
+  .tx-tab.expense.active { background:rgba(248,113,113,0.12); color:var(--danger); border-color:rgba(248,113,113,0.3); }
+  .tx-tab.transfer.active { background:rgba(79,195,247,0.12); color:var(--accent2); border-color:rgba(79,195,247,0.3); }
+  .tx-tab:hover { border-color:rgba(255,255,255,0.15); color:var(--text); }
+
+  .btn-primary {
+    width:100%; padding:14px; border-radius:12px;
+    background: linear-gradient(135deg, var(--accent), #4ade80);
+    color: var(--bg); border:none; cursor:pointer;
+    font-family:var(--font-head); font-size:0.95rem; font-weight:800;
+    letter-spacing:0.01em; margin-top:20px;
+    transition: all 0.2s; box-shadow:0 4px 20px rgba(126,232,162,0.3);
+  }
+  .btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(126,232,162,0.4); }
+  .btn-primary:active { transform:translateY(0); }
+
+  /* LEDGER TABLE */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th {
+    font-family:var(--font-mono); font-size:0.72rem;
+    color:var(--muted); text-transform:uppercase; letter-spacing:0.08em;
+    padding:10px 14px; text-align:left;
+    border-bottom:1px solid var(--border);
+  }
+  td {
+    padding:13px 14px; font-size:0.875rem;
+    border-bottom:1px solid rgba(255,255,255,0.04);
+  }
+  tr:hover td { background:var(--surface2); }
+  td.credit { color:var(--accent); font-family:var(--font-mono); font-weight:500; }
+  td.debit { color:var(--danger); font-family:var(--font-mono); font-weight:500; }
+  td.balance-col { font-family:var(--font-mono); font-weight:600; color:var(--accent2); }
+  td.desc { font-family:var(--font-head); font-weight:600; font-size:0.85rem; }
+
+  /* BUDGET */
+  .budget-item {
+    display:flex; flex-direction:column; gap:8px;
+    padding:18px; background:var(--surface2);
+    border-radius:12px; border:1px solid var(--border);
+    transition:border-color 0.2s;
+  }
+  .budget-item:hover { border-color:rgba(255,255,255,0.12); }
+  .budget-meta { display:flex; align-items:center; justify-content:space-between; }
+  .budget-name { font-family:var(--font-head); font-size:0.88rem; font-weight:700; }
+  .budget-nums { font-family:var(--font-mono); font-size:0.75rem; color:var(--muted); }
+  .progress-bar {
+    height:8px; background:rgba(255,255,255,0.08);
+    border-radius:10px; overflow:hidden;
+  }
+  .progress-fill {
+    height:100%; border-radius:10px;
+    transition:width 0.8s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .progress-fill.safe { background: linear-gradient(90deg, var(--accent), #4ade80); }
+  .progress-fill.warn { background: linear-gradient(90deg, var(--warning), #f59e0b); }
+  .progress-fill.over { background: linear-gradient(90deg, var(--danger), #ef4444); }
+  .budget-remaining { font-family:var(--font-mono); font-size:0.72rem; }
+  .budget-remaining.safe { color:var(--accent); }
+  .budget-remaining.warn { color:var(--warning); }
+  .budget-remaining.over { color:var(--danger); }
+
+  /* P&L */
+  .pl-section {
+    display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px;
+    margin-bottom:24px;
+  }
+  .pl-card {
+    border-radius:var(--card-radius); padding:28px;
+    text-align:center; position:relative; overflow:hidden;
+  }
+  .pl-card.income { background:rgba(126,232,162,0.08); border:1px solid rgba(126,232,162,0.2); }
+  .pl-card.expense { background:rgba(248,113,113,0.08); border:1px solid rgba(248,113,113,0.2); }
+  .pl-card.profit { background:rgba(79,195,247,0.08); border:1px solid rgba(79,195,247,0.25); }
+  .pl-icon { font-size:2rem; margin-bottom:12px; }
+  .pl-label { font-family:var(--font-mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-bottom:10px; }
+  .pl-value { font-family:var(--font-head); font-size:2.2rem; font-weight:800; letter-spacing:-0.04em; }
+  .pl-value.income { color:var(--accent); }
+  .pl-value.expense { color:var(--danger); }
+  .pl-value.profit { color:var(--accent2); }
+
+  /* FORMULA TAG */
+  .formula-tag {
+    font-family:var(--font-mono); font-size:0.78rem;
+    color:var(--muted); background:var(--surface2);
+    padding:8px 16px; border-radius:8px;
+    border:1px dashed var(--border);
+    display:inline-block;
+  }
+
+  /* SUCCESS TOAST */
+  .toast {
+    position:fixed; bottom:30px; right:30px;
+    background: linear-gradient(135deg, rgba(126,232,162,0.2), rgba(79,195,247,0.15));
+    border:1px solid rgba(126,232,162,0.3);
+    backdrop-filter:blur(12px);
+    padding:14px 22px; border-radius:14px;
+    font-family:var(--font-head); font-weight:700; font-size:0.88rem;
+    color:var(--accent); z-index:9999;
+    transform:translateY(100px); opacity:0;
+    transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .toast.show { transform:translateY(0); opacity:1; }
+
+  /* Divider */
+  .divider { border:none; border-top:1px solid var(--border); margin:20px 0; }
+
+  /* Pill */
+  .pill {
+    display:inline-block; padding:3px 10px; border-radius:20px;
+    font-family:var(--font-mono); font-size:0.7rem;
+  }
+  .pill.green { background:rgba(126,232,162,0.12); color:var(--accent); border:1px solid rgba(126,232,162,0.2); }
+  .pill.red { background:rgba(248,113,113,0.12); color:var(--danger); border:1px solid rgba(248,113,113,0.2); }
+  .pill.blue { background:rgba(79,195,247,0.12); color:var(--accent2); border:1px solid rgba(79,195,247,0.2); }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="logo"><div class="logo-dot"></div>FinanceOS</div>
+  <div class="nav">
+    <button class="nav-item active" onclick="showPage('dashboard',this)">
+      <span class="nav-icon">⬡</span> Dashboard
+    </button>
+    <button class="nav-item" onclick="showPage('transaction',this)">
+      <span class="nav-icon">＋</span> Add Transaction
+    </button>
+    <button class="nav-item" onclick="showPage('accounts',this)">
+      <span class="nav-icon">◈</span> Accounts
+    </button>
+    <button class="nav-item" onclick="showPage('reports',this)">
+      <span class="nav-icon">◑</span> Reports
+    </button>
+    <button class="nav-item" onclick="showPage('budget',this)">
+      <span class="nav-icon">◎</span> Budget Overview
+    </button>
+    <button class="nav-item" onclick="showPage('ledger',this)">
+      <span class="nav-icon">≡</span> Ledger
+    </button>
+    <button class="nav-item" onclick="showPage('pnl',this)">
+      <span class="nav-icon">△</span> Profit & Loss
+    </button>
+  </div>
+  <div class="sidebar-footer">
+    <span class="online-dot"></span>Demo Live — Feb 2026
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- ─── DASHBOARD ─── -->
+  <section class="page active" id="dashboard">
+    <div class="topbar">
+      <div class="page-title">Financial <span>Dashboard</span></div>
+      <div class="topbar-right">
+        <div class="badge">Feb 2026</div>
+        <div class="avatar">AK</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card green">
+        <div class="stat-label">Total Balance</div>
+        <div class="stat-value green">$48,250</div>
+        <div class="stat-change up">↑ 8.4% this month</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-label">Monthly Income</div>
+        <div class="stat-value blue">$12,400</div>
+        <div class="stat-change up">↑ 3.1% vs last month</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Monthly Expense</div>
+        <div class="stat-value red">$7,230</div>
+        <div class="stat-change down">↑ 1.6% vs last month</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Net Savings</div>
+        <div class="stat-value yellow">$5,170</div>
+        <div class="stat-change up">↑ 12% vs last month</div>
+      </div>
+    </div>
+
+    <div class="main-side">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Income vs Expense — 6 Months</span>
+          <button class="card-action">Export</button>
+        </div>
+        <div class="chart-wrap"><canvas id="overviewChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Recent Transactions</span>
+          <button class="card-action" onclick="showPage('transaction',document.querySelectorAll('.nav-item')[1])">+ Add</button>
+        </div>
+        <div class="tx-list">
+          <div class="tx-item">
+            <div class="tx-icon" style="background:rgba(126,232,162,0.12)">💰</div>
+            <div class="tx-info"><div class="tx-name">Salary</div><div class="tx-date">Feb 01, 2026</div></div>
+            <div class="tx-amount inc">+$8,500</div>
+          </div>
+          <div class="tx-item">
+            <div class="tx-icon" style="background:rgba(248,113,113,0.1)">🏠</div>
+            <div class="tx-info"><div class="tx-name">Rent Payment</div><div class="tx-date">Feb 03, 2026</div></div>
+            <div class="tx-amount exp">-$1,800</div>
+          </div>
+          <div class="tx-item">
+            <div class="tx-icon" style="background:rgba(251,191,36,0.1)">🛒</div>
+            <div class="tx-info"><div class="tx-name">Groceries</div><div class="tx-date">Feb 05, 2026</div></div>
+            <div class="tx-amount exp">-$320</div>
+          </div>
+          <div class="tx-item">
+            <div class="tx-icon" style="background:rgba(126,232,162,0.12)">📦</div>
+            <div class="tx-info"><div class="tx-name">Freelance Project</div><div class="tx-date">Feb 08, 2026</div></div>
+            <div class="tx-amount inc">+$2,400</div>
+          </div>
+          <div class="tx-item">
+            <div class="tx-icon" style="background:rgba(79,195,247,0.1)">✈️</div>
+            <div class="tx-info"><div class="tx-name">Travel — Booking</div><div class="tx-date">Feb 12, 2026</div></div>
+            <div class="tx-amount exp">-$950</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ADD TRANSACTION ─── -->
+  <section class="page" id="transaction">
+    <div class="topbar">
+      <div class="page-title">Add <span>Transaction</span></div>
+      <div class="topbar-right"><div class="badge">New Entry</div><div class="avatar">AK</div></div>
+    </div>
+    <div style="max-width:620px">
+      <div class="card">
+        <div class="tx-type-tabs">
+          <button class="tx-tab income active" onclick="setTab(this,'income')">💰 Income</button>
+          <button class="tx-tab expense" onclick="setTab(this,'expense')">💸 Expense</button>
+          <button class="tx-tab transfer" onclick="setTab(this,'transfer')">↔ Transfer</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Amount ($)</label>
+            <input type="number" placeholder="0.00" id="txAmount"/>
+          </div>
+          <div class="form-group">
+            <label>Category</label>
+            <select id="txCategory">
+              <option>Salary</option>
+              <option>Freelance</option>
+              <option>Food & Groceries</option>
+              <option>Rent</option>
+              <option>Travel</option>
+              <option>Utilities</option>
+              <option>Entertainment</option>
+              <option>Healthcare</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Account</label>
+            <select>
+              <option>Bank Account</option>
+              <option>Cash Wallet</option>
+              <option>Credit Card</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="txDate"/>
+          </div>
+          <div class="form-group full">
+            <label>Notes (optional)</label>
+            <textarea placeholder="Add a note about this transaction..."></textarea>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="saveTransaction()">✓ Save Transaction</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ACCOUNTS ─── -->
+  <section class="page" id="accounts">
+    <div class="topbar">
+      <div class="page-title">My <span>Accounts</span></div>
+      <div class="topbar-right"><div class="badge">3 Accounts</div><div class="avatar">AK</div></div>
+    </div>
+    <div class="three-col">
+      <div class="account-card bank">
+        <div class="account-bg-icon">🏦</div>
+        <div class="account-type">Bank Account</div>
+        <div class="account-name">HDFC Savings</div>
+        <div class="account-balance bank">$38,200</div>
+        <div class="account-activity">Last tx: Feb 14, 2026</div>
+      </div>
+      <div class="account-card cash">
+        <div class="account-bg-icon">💵</div>
+        <div class="account-type">Cash Wallet</div>
+        <div class="account-name">Daily Cash</div>
+        <div class="account-balance cash">$1,450</div>
+        <div class="account-activity">Last tx: Feb 13, 2026</div>
+      </div>
+      <div class="account-card credit">
+        <div class="account-bg-icon">💳</div>
+        <div class="account-type">Credit Card</div>
+        <div class="account-name">VISA Platinum</div>
+        <div class="account-balance credit">-$6,800</div>
+        <div class="account-activity">Due: Feb 28, 2026</div>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Account Activity</span><span class="pill blue">Last 30 Days</span></div>
+        <div class="chart-wrap"><canvas id="accountChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Balance Breakdown</span></div>
+        <div class="chart-wrap-sm"><canvas id="accountPie"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── REPORTS ─── -->
+  <section class="page" id="reports">
+    <div class="topbar">
+      <div class="page-title">Financial <span>Reports</span></div>
+      <div class="topbar-right"><div class="badge">Feb 2026</div><div class="avatar">AK</div></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Expense by Category</span><span class="pill green">Pie View</span></div>
+        <div class="chart-wrap"><canvas id="expensePie"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Monthly Income vs Expense</span><span class="pill blue">Bar View</span></div>
+        <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Expense Trend — Weekly</span></div>
+      <div style="height:180px"><canvas id="trendLine"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ─── BUDGET ─── -->
+  <section class="page" id="budget">
+    <div class="topbar">
+      <div class="page-title">Budget <span>Overview</span></div>
+      <div class="topbar-right"><div class="badge">Feb 2026</div><div class="avatar">AK</div></div>
+    </div>
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card green">
+        <div class="stat-label">Monthly Budget Limit</div>
+        <div class="stat-value green">$9,000</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Total Spent</div>
+        <div class="stat-value red">$7,230</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Remaining Budget</div>
+        <div class="stat-value yellow">$1,770</div>
+        <div class="stat-change up">80.3% used</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Category Budget Tracker</span></div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">🍔 Food & Groceries</span><span class="budget-nums">$820 / $1,000</span></div>
+          <div class="progress-bar"><div class="progress-fill safe" style="width:82%"></div></div>
+          <span class="budget-remaining safe">$180 remaining</span>
+        </div>
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">🏠 Rent</span><span class="budget-nums">$1,800 / $1,800</span></div>
+          <div class="progress-bar"><div class="progress-fill over" style="width:100%"></div></div>
+          <span class="budget-remaining over">Limit reached</span>
+        </div>
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">✈️ Travel</span><span class="budget-nums">$1,230 / $1,500</span></div>
+          <div class="progress-bar"><div class="progress-fill warn" style="width:82%"></div></div>
+          <span class="budget-remaining warn">$270 remaining — nearing limit</span>
+        </div>
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">⚡ Utilities</span><span class="budget-nums">$380 / $600</span></div>
+          <div class="progress-bar"><div class="progress-fill safe" style="width:63%"></div></div>
+          <span class="budget-remaining safe">$220 remaining</span>
+        </div>
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">🎬 Entertainment</span><span class="budget-nums">$560 / $500</span></div>
+          <div class="progress-bar"><div class="progress-fill over" style="width:100%"></div></div>
+          <span class="budget-remaining over">Over by $60 !</span>
+        </div>
+        <div class="budget-item">
+          <div class="budget-meta"><span class="budget-name">🏥 Healthcare</span><span class="budget-nums">$440 / $800</span></div>
+          <div class="progress-bar"><div class="progress-fill safe" style="width:55%"></div></div>
+          <span class="budget-remaining safe">$360 remaining</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── LEDGER ─── -->
+  <section class="page" id="ledger">
+    <div class="topbar">
+      <div class="page-title">Transaction <span>Ledger</span></div>
+      <div class="topbar-right"><div class="badge">All Accounts</div><div class="avatar">AK</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Complete Transaction History</span>
+        <button class="card-action">Export CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Account</th>
+              <th>Debit</th>
+              <th>Credit</th>
+              <th>Balance</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Feb 01</td><td class="desc">Salary — February</td><td>Bank</td><td>—</td><td class="credit">+$8,500</td><td class="balance-col">$38,200</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 03</td><td class="desc">Rent — February</td><td>Bank</td><td class="debit">-$1,800</td><td>—</td><td class="balance-col">$36,400</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 05</td><td class="desc">Grocery — DMart</td><td>Cash</td><td class="debit">-$320</td><td>—</td><td class="balance-col">$1,580</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 07</td><td class="desc">Electricity Bill</td><td>Bank</td><td class="debit">-$210</td><td>—</td><td class="balance-col">$36,190</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 08</td><td class="desc">Freelance — UI Project</td><td>Bank</td><td>—</td><td class="credit">+$2,400</td><td class="balance-col">$38,590</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 10</td><td class="desc">Netflix Subscription</td><td>Credit</td><td class="debit">-$18</td><td>—</td><td class="balance-col">-$6,418</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 12</td><td class="desc">Flight Booking</td><td>Credit</td><td class="debit">-$950</td><td>—</td><td class="balance-col">-$7,368</td><td><span class="pill blue">Pending</span></td></tr>
+            <tr><td>Feb 14</td><td class="desc">Pharmacy</td><td>Cash</td><td class="debit">-$130</td><td>—</td><td class="balance-col">$1,450</td><td><span class="pill green">Completed</span></td></tr>
+            <tr><td>Feb 14</td><td class="desc">Bank → Cash Transfer</td><td>Bank</td><td class="debit">-$500</td><td class="credit">+$500</td><td class="balance-col">$37,800</td><td><span class="pill green">Completed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── PROFIT & LOSS ─── -->
+  <section class="page" id="pnl">
+    <div class="topbar">
+      <div class="page-title">Profit <span>&amp; Loss</span></div>
+      <div class="topbar-right"><div class="badge">Feb 2026</div><div class="avatar">AK</div></div>
+    </div>
+    <div class="pl-section">
+      <div class="pl-card income">
+        <div class="pl-icon">📈</div>
+        <div class="pl-label">Total Income</div>
+        <div class="pl-value income">$12,400</div>
+      </div>
+      <div class="pl-card expense">
+        <div class="pl-icon">📉</div>
+        <div class="pl-label">Total Expenses</div>
+        <div class="pl-value expense">$7,230</div>
+      </div>
+      <div class="pl-card profit">
+        <div class="pl-icon">✦</div>
+        <div class="pl-label">Net Profit</div>
+        <div class="pl-value profit">$5,170</div>
+      </div>
+    </div>
+    <div style="text-align:center;margin-bottom:28px">
+      <span class="formula-tag">Net Profit = Total Income ($12,400) − Total Expenses ($7,230) = <strong style="color:var(--accent2)">$5,170</strong></span>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Monthly P&L Trend</span></div>
+        <div class="chart-wrap"><canvas id="plTrend"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Income Breakdown</span></div>
+        <div class="chart-wrap"><canvas id="incomePie"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Navigation ──
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  initChart(id);
+}
+
+// ── Tab Toggle ──
+function setTab(el, type) {
+  document.querySelectorAll('.tx-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── Save Transaction ──
+function saveTransaction() {
+  const amt = document.getElementById('txAmount').value;
+  if(!amt) { showToast('⚠️ Please enter an amount'); return; }
+  showToast('✓ Transaction saved successfully!');
+  document.getElementById('txAmount').value='';
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Chart.js defaults ──
+Chart.defaults.color = '#7b8599';
+Chart.defaults.font.family = 'DM Mono, monospace';
+Chart.defaults.font.size = 11;
+
+const MONTHS = ['Sep','Oct','Nov','Dec','Jan','Feb'];
+const incData = [9200,10100,9800,11200,11800,12400];
+const expData = [6100,6800,6400,7100,6900,7230];
+const GREEN = '#7ee8a2', BLUE = '#4fc3f7', RED = '#f87171', YEL = '#fbbf24';
+
+let chartsInit = {};
+
+function initChart(page) {
+  if(chartsInit[page]) return;
+  chartsInit[page] = true;
+
+  if(page==='dashboard') {
+    new Chart(document.getElementById('overviewChart'), {
+      type:'bar',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {label:'Income',data:incData,backgroundColor:GREEN+'44',borderColor:GREEN,borderWidth:2,borderRadius:6},
+          {label:'Expense',data:expData,backgroundColor:RED+'33',borderColor:RED,borderWidth:2,borderRadius:6}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}
+    });
+  }
+
+  if(page==='accounts') {
+    new Chart(document.getElementById('accountChart'), {
+      type:'line',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {label:'Bank',data:[32000,34500,35100,36800,37200,38200],borderColor:GREEN,backgroundColor:GREEN+'15',fill:true,tension:0.4,pointRadius:3},
+          {label:'Cash',data:[800,1200,900,1600,1800,1450],borderColor:YEL,backgroundColor:YEL+'15',fill:true,tension:0.4,pointRadius:3}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}
+    });
+    new Chart(document.getElementById('accountPie'), {
+      type:'doughnut',
+      data:{
+        labels:['Bank','Cash','Credit (due)'],
+        datasets:[{data:[38200,1450,6800],backgroundColor:[GREEN+'cc',YEL+'cc',RED+'cc'],borderWidth:0,hoverOffset:6}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}},cutout:'68%'}
+    });
+  }
+
+  if(page==='reports') {
+    new Chart(document.getElementById('expensePie'), {
+      type:'doughnut',
+      data:{
+        labels:['Food','Rent','Travel','Utilities','Entertainment','Healthcare'],
+        datasets:[{data:[820,1800,1230,380,560,440],backgroundColor:[GREEN+'cc',RED+'cc',BLUE+'cc',YEL+'cc','#a78bfa99','#fb923c99'],borderWidth:0,hoverOffset:8}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}},cutout:'60%'}
+    });
+    new Chart(document.getElementById('barChart'), {
+      type:'bar',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {label:'Income',data:incData,backgroundColor:GREEN+'55',borderColor:GREEN,borderWidth:2,borderRadius:6},
+          {label:'Expense',data:expData,backgroundColor:RED+'44',borderColor:RED,borderWidth:2,borderRadius:6}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}
+    });
+    new Chart(document.getElementById('trendLine'), {
+      type:'line',
+      data:{
+        labels:['W1','W2','W3','W4'],
+        datasets:[{label:'Weekly Expense',data:[1820,2100,1640,1670],borderColor:YEL,backgroundColor:YEL+'22',fill:true,tension:0.4,pointRadius:5,pointBackgroundColor:YEL}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}
+    });
+  }
+
+  if(page==='pnl') {
+    const netData = incData.map((v,i)=>v-expData[i]);
+    new Chart(document.getElementById('plTrend'), {
+      type:'line',
+      data:{
+        labels:MONTHS,
+        datasets:[
+          {label:'Net Profit',data:netData,borderColor:BLUE,backgroundColor:BLUE+'20',fill:true,tension:0.4,pointRadius:5,pointBackgroundColor:BLUE},
+          {label:'Income',data:incData,borderColor:GREEN,borderDash:[5,4],fill:false,tension:0.4,pointRadius:3},
+          {label:'Expense',data:expData,borderColor:RED,borderDash:[5,4],fill:false,tension:0.4,pointRadius:3}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.04)'}}}}
+    });
+    new Chart(document.getElementById('incomePie'), {
+      type:'doughnut',
+      data:{
+        labels:['Salary','Freelance','Other'],
+        datasets:[{data:[8500,2400,1500],backgroundColor:[GREEN+'cc',BLUE+'cc',YEL+'cc'],borderWidth:0,hoverOffset:8}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}},cutout:'65%'}
+    });
+  }
+}
+
+// Init date input
+document.getElementById('txDate').valueAsDate = new Date();
+
+// Init dashboard on load
+window.onload = () => initChart('dashboard');
+</script>
+</body>
+</html>
